@@ -106,12 +106,12 @@ class SSEClient(object):
 class Event(object):
     """Representation of an event from the event stream."""
 
-    def __init__(self, id=None, event: str = "", data="", retry=None, meta={}):
+    def __init__(self, id=None, event: str = "", data="", retry=None, meta=None):
         self.id = id
         self.event = event
         self.data = data
         self.retry = retry
-        self.meta = meta
+        self.meta = {} if meta is None else meta
 
     def __str__(self):
         s = "{0} event".format(self.event)
