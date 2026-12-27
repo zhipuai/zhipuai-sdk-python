@@ -1,4 +1,5 @@
 # -*- coding:utf-8 -*-
+import codecs
 import logging
 
 _FIELD_SEPARATOR = ":"
@@ -30,18 +31,28 @@ class SSEClient(object):
         event into multiple HTTP chunks in the response. It is thus necessary
         to correctly stitch together consecutive response chunks and find the
         SSE delimiter (empty new line) to yield full, correct event chunks."""
-        data = b""
+        data = bytearray()
+        previous_cr = False
         for chunk in self._event_source:
-            for line in chunk.splitlines(True):
-                data += line
-                if data.endswith((b"\r\r", b"\n\n", b"\r\n\r\n")):
-                    yield data
-                    data = b""
+            if not chunk:
+                continue
+            # A CR at the end of the previous chunk already ended the line.
+            if previous_cr and chunk.startswith(b"\n"):
+                chunk = chunk[1:]
+            previous_cr = chunk.endswith(b"\r")
+            normalized = chunk.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+            for line in normalized.splitlines(True):
+                data.extend(line)
+                if data.endswith(b"\n\n"):
+                    yield bytes(data)
+                    data.clear()
         if data:
-            yield data
+            yield bytes(data)
 
     def events(self):
-        for chunk in self._read():
+        for index, chunk in enumerate(self._read()):
+            if index == 0 and chunk.startswith(codecs.BOM_UTF8) and codecs.lookup(self._char_enc).name == "utf-8":
+                chunk = chunk[len(codecs.BOM_UTF8):]
             event = Event()
             # Split before decoding so splitlines() only uses \r and \n
             for line in chunk.splitlines():
