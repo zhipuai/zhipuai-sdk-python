@@ -37,12 +37,13 @@ class ModelAPI:
 
     @staticmethod
     def _build_api_url(kwargs, *path):
-        if kwargs:
-            if "model" not in kwargs:
-                raise Exception("model param missed")
-            model = kwargs.pop("model")
-        else:
+        if kwargs is None:
+            # Only result lookups use the model placeholder.
             model = "-"
+        else:
+            model = kwargs.pop("model", None)
+            if not isinstance(model, str) or not model.strip():
+                raise ValueError("model param missed or invalid")
 
         return posixpath.join(zhipuai.model_api_url, model, *path)
 
